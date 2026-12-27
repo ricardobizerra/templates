@@ -1,0 +1,18 @@
+{
+  "name": "templates",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "templates": "./cli/index.ts"
+  },
+  "scripts": {
+    "init": "bun run cli/index.ts init",
+    "test": "bun test cli/",
+    "check:docs": "python3 scripts/check-docs.py",
+    "check:integrity": "node scripts/check-verification-integrity.mjs",
+    "verify:matrix": "node test/matrix.mjs --mode pr",
+    "verify:matrix:full": "node test/matrix.mjs --mode nightly"
+  }
+}

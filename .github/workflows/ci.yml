@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bootstrap-check:
+    name: Bootstrap & Integrity Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify bootstrap files
+        run: |
+          test -f LICENSE
+          test -f REVIEW.md
+          test -f CODING_STANDARDS.md
+          test -f AGENTS.md
+          test -f GLOSSARY.md
+          test -f .template-repo-root
+          test -f .github/CODEOWNERS
+
+  validate:
+    name: Build, Gate Checks & E2E
+    needs: [bootstrap-check]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggregate status
+        env:
+          BOOTSTRAP_RESULT: ${{ needs.bootstrap-check.result }}
+        run: |
+          echo "bootstrap-check: $BOOTSTRAP_RESULT"
+          if [ "$BOOTSTRAP_RESULT" != "success" ]; then
+            echo "::error::Required job bootstrap-check ended with result: $BOOTSTRAP_RESULT"
+            exit 1
+          fi

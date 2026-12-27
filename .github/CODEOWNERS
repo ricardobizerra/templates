@@ -1,0 +1,29 @@
+# Protected Verification Paths
+# Enforced via the `Protect main` GitHub Ruleset (`require_code_owner_review: true`)
+# paired with Repository Admin `pull_request`-mode bypass.
+
+REVIEW.md @ricardobizerra
+CODING_STANDARDS.md @ricardobizerra
+AGENTS.md @ricardobizerra
+GLOSSARY.md @ricardobizerra
+.github/ @ricardobizerra
+.githooks/ @ricardobizerra
+cli/ @ricardobizerra
+test/ @ricardobizerra
+scripts/ci-* @ricardobizerra
+scripts/check-* @ricardobizerra
+scripts/version.mjs @ricardobizerra
+scripts/release-* @ricardobizerra
+scripts/linear-sync.mjs @ricardobizerra
+scripts/skills-update.mjs @ricardobizerra
+scripts/trunk-branch-sync.mjs @ricardobizerra
+core/scripts/ci-* @ricardobizerra
+core/scripts/check-* @ricardobizerra
+core/workflows/ @ricardobizerra
+core/git/ @ricardobizerra
+.agents/skills/verify/ @ricardobizerra
+.agents/skills/code-review/ @ricardobizerra
+.agents/skills/testing/ @ricardobizerra
+.agents/skills/pr/ @ricardobizerra
+.agents/skills/git-branching/ @ricardobizerra
+.agents/skills/conventional-commits/ @ricardobizerra
