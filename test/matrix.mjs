@@ -61,6 +61,71 @@ export const PR_MATRIX = [
   },
 ];
 
+export function buildNightlyMatrix() {
+  const combos = [];
+  // Web-only Cartesian
+  for (const ui of ['shadcn', 'arc-ui']) {
+    for (const apiStyle of ['graphql', 'rest']) {
+      for (const auth of ['default', 'none']) {
+        combos.push({
+          id: `web-${ui}-${apiStyle}-${auth}`,
+          args: [
+            '--composition', 'web-only',
+            '--web', 'nextjs', '--ui', ui, '--api-style', apiStyle, '--auth', auth,
+            '--visibility', 'public',
+            '--slug', `web-${ui}-${apiStyle}-${auth}`, '--name', 'Nightly Web', '--owner', 'ricardobizerra',
+          ],
+        });
+      }
+    }
+  }
+  // API-only NestJS Cartesian
+  for (const orm of ['prisma', 'drizzle']) {
+    for (const apiStyle of ['graphql', 'rest']) {
+      for (const auth of ['default', 'none']) {
+        combos.push({
+          id: `api-nest-${orm}-${apiStyle}-${auth}`,
+          args: [
+            '--composition', 'api-only',
+            '--api', 'nestjs', '--orm', orm, '--api-style', apiStyle, '--auth', auth,
+            '--visibility', 'private',
+            '--slug', `api-nest-${orm}-${apiStyle}-${auth}`, '--name', 'Nightly Nest', '--owner', 'ricardobizerra',
+          ],
+        });
+      }
+    }
+  }
+  // API-only Rails Cartesian
+  for (const mode of ['api', 'fullstack']) {
+    for (const auth of ['default', 'none']) {
+      combos.push({
+        id: `api-rails-${mode}-${auth}`,
+        args: [
+          '--composition', 'api-only',
+          '--api', 'rails', '--rails-mode', mode, '--auth', auth,
+          '--visibility', 'private',
+          '--slug', `api-rails-${mode}-${auth}`, '--name', 'Nightly Rails', '--owner', 'ricardobizerra',
+        ],
+      });
+    }
+  }
+  // Fullstack monorepo representative module matrix
+  for (const modules of ['none', 'observability', 'infra-opentofu', 'observability,infra-opentofu']) {
+    const slugMod = modules.replace(/,/g, '-');
+    combos.push({
+      id: `mono-mod-${slugMod}`,
+      args: [
+        '--composition', 'fullstack-monorepo',
+        '--web', 'nextjs', '--ui', 'shadcn', '--api-style', 'rest',
+        '--api', 'nestjs', '--orm', 'prisma', '--auth', 'default',
+        '--modules', modules, '--visibility', 'private',
+        '--slug', `mono-${slugMod}`, '--name', 'Nightly Mono', '--owner', 'ricardobizerra',
+      ],
+    });
+  }
+  return combos;
+}
+
 function run(cmd, args, cwd = ROOT) {
   const res = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
   if (res.status !== 0) {
@@ -68,26 +133,28 @@ function run(cmd, args, cwd = ROOT) {
   }
 }
 
+const modeIdx = process.argv.indexOf('--mode');
+const mode = modeIdx !== -1 ? process.argv[modeIdx + 1] : 'pr';
 const requestedId = process.argv.includes('--combo')
   ? process.argv[process.argv.indexOf('--combo') + 1]
   : null;
-const combos = requestedId ? PR_MATRIX.filter((c) => c.id === requestedId) : PR_MATRIX;
+
+const sourceMatrix = mode === 'nightly' ? buildNightlyMatrix() : PR_MATRIX;
+const combos = requestedId ? sourceMatrix.filter((c) => c.id === requestedId) : sourceMatrix;
 if (combos.length === 0) {
-  throw new Error(`No matrix combo found matching "${requestedId}"`);
+  throw new Error(`No matrix combo found matching "${requestedId}" (mode=${mode})`);
 }
 
 const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'templates-matrix-'));
 try {
-  // 1. Direct CLI target-dir mode for every selected combo
   for (const combo of combos) {
     const outDir = path.join(tmpRoot, combo.id);
-    console.log(`\n=== Matrix combo (target-dir): ${combo.id} ===`);
+    console.log(`\n=== Matrix combo (${mode}, target-dir): ${combo.id} ===`);
     run('bun', ['run', 'cli/index.ts', 'init', outDir, '--yes', '--offline', ...combo.args]);
     run('bash', ['test/verify-generated.sh', outDir, 'false']);
   }
 
-  // 2. Simulated GitHub Template in-place + cleanup mode on the first combo
-  if (!requestedId || requestedId === PR_MATRIX[0].id) {
+  if (mode === 'pr' && (!requestedId || requestedId === PR_MATRIX[0].id)) {
     const cloneDir = path.join(tmpRoot, 'in-place-template-sim');
     console.log('\n=== Matrix combo (in-place GitHub Template simulation) ===');
     cpSync(ROOT, cloneDir, {
@@ -99,7 +166,7 @@ try {
     run('bash', ['test/verify-generated.sh', cloneDir, 'true']);
   }
 
-  console.log('\nAll matrix verification checks passed!');
+  console.log(`\nAll ${combos.length} matrix verification combo(s) passed (mode=${mode})!`);
 } finally {
   rmSync(tmpRoot, { recursive: true, force: true });
 }

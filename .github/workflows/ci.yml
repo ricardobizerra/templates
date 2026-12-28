@@ -32,16 +32,24 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run docs, integrity & unit tests
+      - name: Run docs, integrity, script self-tests & unit tests
         run: |
           python3 scripts/check-docs.py
           python3 scripts/check-docs.py --self-test
           node scripts/check-verification-integrity.mjs
           node scripts/check-verification-integrity.mjs --self-test
           node core/scripts/ci-classify.mjs --self-test
+          node core/scripts/ci-lane-memo.mjs --self-test
+          node core/scripts/ci-db-mirror.mjs --self-test
           node core/scripts/ci-budget-check.mjs --self-test
           node core/scripts/check-architecture.mjs --self-test
           node core/scripts/check-verification-integrity.mjs --self-test
+          node core/scripts/linear-sync.mjs --self-test
+          node core/scripts/release-cut.mjs --self-test
+          node core/scripts/release-tag.mjs --self-test
+          node core/scripts/skills-update.mjs --self-test
+          node core/scripts/trunk-branch-sync.mjs --self-test
+          node core/scripts/git-worktree.cjs --self-test
           bash test/verify-generated.sh --self-test
           bun test cli/
           bun test stacks/nextjs/base/src/
@@ -75,11 +83,33 @@ jobs:
           node-version: 22
 
       - name: Verify generated combo
-        run: node test/matrix.mjs --combo ${{ matrix.combo }}
+        run: node test/matrix.mjs --mode pr --combo ${{ matrix.combo }}
+
+  nightly-matrix:
+    name: Nightly Full Cartesian Matrix
+    needs: [checks]
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.0.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run full Cartesian matrix
+        run: node test/matrix.mjs --mode nightly
 
   validate:
     name: Build, Gate Checks & E2E
-    needs: [checks, matrix]
+    needs: [checks, matrix, nightly-matrix]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -87,9 +117,14 @@ jobs:
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           MATRIX_RESULT: ${{ needs.matrix.result }}
+          NIGHTLY_RESULT: ${{ needs.nightly-matrix.result }}
         run: |
-          echo "checks=$CHECKS_RESULT matrix=$MATRIX_RESULT"
+          echo "checks=$CHECKS_RESULT matrix=$MATRIX_RESULT nightly=$NIGHTLY_RESULT"
           if [ "$CHECKS_RESULT" != "success" ] || [ "$MATRIX_RESULT" != "success" ]; then
             echo "::error::Required CI jobs failed (checks=$CHECKS_RESULT, matrix=$MATRIX_RESULT)"
+            exit 1
+          fi
+          if [ "$NIGHTLY_RESULT" != "success" ] && [ "$NIGHTLY_RESULT" != "skipped" ]; then
+            echo "::error::Nightly matrix failed (nightly=$NIGHTLY_RESULT)"
             exit 1
           fi

@@ -37,7 +37,7 @@ if grep -rnE '__APP_SLUG__|__APP_NAME__|__GITHUB_OWNER__|__CI_RUNNER_HEAVY__|@te
   exit 1
 fi
 
-# 2. No financial-tracker domain leakage (ignore reference URL ricardobizerra/templates)
+# 2. No financial-tracker domain leakage
 if grep -rniE 'financial-tracker|CardBilling|RecurringTransaction|Tesouro Direto|Poupança|brapi' "$TARGET" \
   --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor; then
   echo "FAIL: Financial-tracker domain reference leaked into generated repo." >&2
@@ -62,12 +62,32 @@ if [ "$IN_PLACE" = "true" ]; then
   done
 fi
 
-# 5. Run generated repo's own ci-gates.sh if present
+# 5. OpenAPI / rswag contract sanity when Rails API mode is selected
+if [ -f "$TARGET/api/Gemfile" ] && grep -q 'rswag-specs' "$TARGET/api/Gemfile"; then
+  if [ ! -f "$TARGET/api/openapi.yaml" ] || [ ! -f "$TARGET/api/spec/requests/openapi_health_spec.rb" ]; then
+    echo "FAIL: Rails API mode missing starter openapi.yaml or rswag health spec." >&2
+    exit 1
+  fi
+  if ! grep -q '/health:' "$TARGET/api/openapi.yaml"; then
+    echo "FAIL: Starter openapi.yaml missing /health path." >&2
+    exit 1
+  fi
+fi
+
+# 6. Run generated repo's own ci-gates.sh and script self-tests
 if [ -f "$TARGET/scripts/ci-gates.sh" ]; then
   (cd "$TARGET" && bash scripts/ci-gates.sh static)
 fi
+for script in linear-sync.mjs release-cut.mjs release-tag.mjs skills-update.mjs trunk-branch-sync.mjs ci-lane-memo.mjs ci-db-mirror.mjs ci-classify.mjs ci-budget-check.mjs check-architecture.mjs check-verification-integrity.mjs; do
+  if [ -f "$TARGET/scripts/$script" ]; then
+    (cd "$TARGET" && node "scripts/$script" --self-test >/dev/null)
+  fi
+done
+if [ -f "$TARGET/scripts/git-worktree.cjs" ]; then
+  (cd "$TARGET" && node scripts/git-worktree.cjs --self-test >/dev/null)
+fi
 
-# 6. Validate docker-compose.yml with docker compose config if docker is available
+# 7. Validate docker-compose.yml with docker compose config if docker is available
 if [ -f "$TARGET/docker-compose.yml" ] && command -v docker >/dev/null 2>&1; then
   docker compose -f "$TARGET/docker-compose.yml" config -q
 fi
