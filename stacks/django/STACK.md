@@ -1,13 +1,10 @@
-# Python (Django) Stack Contract — Future (v2.1)
+# Python (Django) Stack Contract
 
-Placeholder contract defining how `stacks/django` plugs into `core/`:
-
-- **Runtime:** Python 3.x + `uv` + Django + Docker + PostgreSQL + Redis + Celery
-- **Health endpoint:** `GET /health` + `.smoke.json` probe entry
-- **Formatter / Linter (zero-warning gate):** `ruff format --check` + `ruff check` + `pyright`/`mypy`
+- **Runtime:** Python 3.13 + `uv` + Django + Docker + PostgreSQL + Redis + Celery
+- **Health endpoint:** `GET /health`
+- **Logging:** Structured JSON logs
+- **Formatter / Linter (zero-warning gate):** `ruff format --check` + `ruff check` + `pyright`
 - **Tests (zero flakiness):** `pytest` (`retries: 0`, zero skips/sleeps)
-- **Migrations / Codegen:** `python manage.py migrate --check` + OpenAPI schema export
-- **Architecture check:** Adapter hook in `scripts/check-architecture.mjs`
-- **CI Gates:** Wire `static` and `test` slots in `scripts/ci-gates.sh`
-- **Overlays:** `mode` (`api` | `fullstack`), `auth` (`default` | `none`)
-- **Agent Docs:** `docs/agents/stack.md` template emitted by `cli/agents-config.ts`
+- **Overlays:**
+  - `mode`: `api` (default in monorepo; starter `openapi.yaml` + JSON endpoints) | `fullstack` (default standalone; HTMX + Tailwind + Portuguese UI shell)
+  - `auth`: `default` (HTTP-only JWT cookies + atomic refresh reuse detection) | `none`
