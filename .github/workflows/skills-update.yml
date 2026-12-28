@@ -1,0 +1,78 @@
+name: Automated Agent Skills Update
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run mode (check updates without pushing or mutating PRs)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: skills-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  update-skills:
+    name: Update tracked skills on agent/skills-update
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check Factory App Token Configuration
+        id: check-app-token
+        env:
+          FACTORY_APP_ID: ${{ secrets.FACTORY_APP_ID }}
+          FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+        run: |
+          if [ -n "$FACTORY_APP_ID" ] && [ -n "$FACTORY_APP_PRIVATE_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate GitHub App Token
+        id: app-token
+        if: steps.check-app-token.outputs.configured == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configure Git Bot Identity
+        run: |
+          git config --global user.name "${{ steps.app-token.outputs.app-slug || 'github-actions' }}[bot]"
+          git config --global user.email "${{ steps.app-token.outputs.app-slug || 'github-actions' }}[bot]@users.noreply.github.com"
+
+      - name: Run Automated Agent Skills Update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          DRY_RUN_FLAG=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY_RUN_FLAG="--dry-run"
+          fi
+          node core/scripts/skills-update.mjs $DRY_RUN_FLAG

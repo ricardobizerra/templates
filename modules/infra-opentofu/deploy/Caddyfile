@@ -1,0 +1,4 @@
+# HA-Lite Caddy Blue/Green reverse proxy baseline for __APP_NAME__
+{$DOMAIN:localhost} {
+  reverse_proxy 127.0.0.1:3000
+}

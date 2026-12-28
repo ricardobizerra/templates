@@ -1,0 +1,15 @@
+changelog:
+  exclude:
+    labels: [release, ignore-for-release]
+    authors: [dependabot]
+  categories:
+    - title: Features
+      labels: [feature, enhancement, Feature]
+    - title: Bug Fixes
+      labels: [bug, fix, Bug]
+    - title: Performance & Refactors
+      labels: [perf, refactor]
+    - title: Dependencies & Maintenance
+      labels: [dependencies, chore, docs, test]
+    - title: Other Changes
+      labels: ["*"]

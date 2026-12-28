@@ -1,0 +1,13 @@
+{
+  "jsonMerge": {
+    "api/package.json": {
+      "dependencies": {
+        "@apollo/server": "4.11.3",
+        "@nestjs/apollo": "13.0.3",
+        "@nestjs/graphql": "13.0.3",
+        "dataloader": "2.2.3",
+        "graphql": "16.10.0"
+      }
+    }
+  }
+}

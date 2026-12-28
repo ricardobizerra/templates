@@ -1,0 +1,9 @@
+{
+  "jsonMerge": {
+    "web/package.json": {
+      "dependencies": {
+        "motion": "12.4.7"
+      }
+    }
+  }
+}

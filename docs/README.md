@@ -11,4 +11,7 @@ Knowledge base for `ricardobizerra/templates`.
 
 ## Architectural Decisions
 
-_(Added in Phase 1)_
+- [2026-12-27-20-55-00. Layered Core, Runnable Stacks, and Targeted Overlays](adr/2026-12-27-20-55-00-layered-core-runnable-stacks-and-overlays.md)
+- [2026-12-27-20-55-01. Dual-Mode Single GitHub Template Repository](adr/2026-12-27-20-55-01-dual-mode-single-template-repository.md)
+- [2026-12-27-20-55-02. Default Harness Scope, Opt-In Modules, and Private-Only BuildPulse Routing](adr/2026-12-27-20-55-02-default-harness-opt-in-modules-and-buildpulse.md)
+- [2026-12-27-20-55-03. Pairwise Matrix Self-Verification in Templates CI](adr/2026-12-27-20-55-03-pairwise-matrix-self-verification.md)

@@ -1,0 +1,22 @@
+name: Infra OpenTofu
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        default: plan
+        options: [plan, apply]
+
+permissions:
+  contents: read
+
+jobs:
+  tofu:
+    name: OpenTofu ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Summary
+        run: echo "OpenTofu ${{ inputs.action }} configured under infra/."

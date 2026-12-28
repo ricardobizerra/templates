@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI_RUNNER_HEAVY: __CI_RUNNER_HEAVY__
+
+jobs:
+  preflight:
+    name: Preflight & Fast Gates
+    runs-on: ubuntu-latest
+    outputs:
+      profile: ${{ steps.classify.outputs.profile }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify docs, architecture & integrity
+        run: |
+          python3 scripts/check-docs.py
+          node scripts/check-architecture.mjs
+          node scripts/check-verification-integrity.mjs
+
+      - name: Classify change profile
+        id: classify
+        run: node scripts/ci-classify.mjs
+
+  static-and-build:
+    name: Static Checks & Build Artifacts
+    needs: [preflight]
+    if: needs.preflight.outputs.profile != 'none'
+    runs-on: ${{ vars.CI_RUNNER_HEAVY || env.CI_RUNNER_HEAVY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run static gates
+        run: bash scripts/ci-gates.sh static
+
+  tests:
+    name: Unit & Integration Tests
+    needs: [preflight]
+    if: needs.preflight.outputs.profile != 'none'
+    runs-on: ${{ vars.CI_RUNNER_HEAVY || env.CI_RUNNER_HEAVY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run test gates
+        run: bash scripts/ci-gates.sh test
+
+  validate:
+    name: Build, Gate Checks & E2E
+    needs: [preflight, static-and-build, tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check lane results & budgets
+        env:
+          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
+          STATIC_RESULT: ${{ needs.static-and-build.result }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+        run: |
+          echo "preflight=$PREFLIGHT_RESULT static=$STATIC_RESULT tests=$TESTS_RESULT"
+          for r in "$PREFLIGHT_RESULT" "$STATIC_RESULT" "$TESTS_RESULT"; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "::error::Required CI lane failed with status: $r"
+              exit 1
+            fi
+          done
+          node scripts/ci-budget-check.mjs

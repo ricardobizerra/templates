@@ -1,0 +1,8 @@
+{
+  "appName": "__APP_NAME__",
+  "timeoutMs": 120000,
+  "pollIntervalMs": 1800,
+  "probes": [
+    { "name": "API Health", "url": "http://localhost:3333/health", "method": "GET", "expectStatus": [200] }
+  ]
+}

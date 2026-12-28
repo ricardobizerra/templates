@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+staged_files=$(git diff --cached --name-only --diff-filter=ACMRTD)
+
+if printf '%s\n' "$staged_files" | grep -Eq '(^|/)([^/]+\.md|package\.json)$|^scripts/check-docs\.py$|^\.githooks/pre-commit$'; then
+  if command -v python3 >/dev/null 2>&1; then
+    python3 scripts/check-docs.py
+  fi
+fi
+
+if command -v node >/dev/null 2>&1; then
+  node scripts/check-verification-integrity.mjs
+fi

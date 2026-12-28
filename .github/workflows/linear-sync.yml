@@ -1,0 +1,68 @@
+name: Linear Sync
+
+on:
+  pull_request:
+    types: [opened, reopened, closed]
+    branches: [main]
+
+concurrency:
+  group: linear-sync-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  sync:
+    name: Sync PR with Linear
+    # Fork-safe: only run on same-repo PRs so secrets are never exposed to forks.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (
+        startsWith(github.event.pull_request.head.ref, 'deps/') ||
+        startsWith(github.event.pull_request.head.ref, 'dependabot/') ||
+        github.event.pull_request.head.ref == 'agent/skills-update' ||
+        (
+          !startsWith(github.event.pull_request.head.ref, 'v') &&
+          !startsWith(github.event.pull_request.head.ref, 'chore/release-') &&
+          github.event.action == 'closed' &&
+          github.event.pull_request.merged == true
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            core/scripts/
+            package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Linear Sync
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$LINEAR_API_KEY" ]; then
+            echo "::warning::LINEAR_API_KEY secret is not set. Skipping Linear synchronization."
+            exit 0
+          fi
+          node core/scripts/linear-sync.mjs

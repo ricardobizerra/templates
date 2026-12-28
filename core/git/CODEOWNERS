@@ -1,0 +1,21 @@
+# Protected Verification Paths
+REVIEW.md @__GITHUB_OWNER__
+CODING_STANDARDS.md @__GITHUB_OWNER__
+AGENTS.md @__GITHUB_OWNER__
+.github/ @__GITHUB_OWNER__
+.githooks/ @__GITHUB_OWNER__
+scripts/ci-* @__GITHUB_OWNER__
+scripts/check-* @__GITHUB_OWNER__
+scripts/version.mjs @__GITHUB_OWNER__
+scripts/release-* @__GITHUB_OWNER__
+scripts/linear-sync.mjs @__GITHUB_OWNER__
+scripts/skills-update.mjs @__GITHUB_OWNER__
+scripts/trunk-branch-sync.mjs @__GITHUB_OWNER__
+scripts/git-* @__GITHUB_OWNER__
+.agents/skills/verify/ @__GITHUB_OWNER__
+.agents/skills/code-review/ @__GITHUB_OWNER__
+.agents/skills/testing/ @__GITHUB_OWNER__
+.agents/skills/pr/ @__GITHUB_OWNER__
+.agents/skills/git-branching/ @__GITHUB_OWNER__
+.agents/skills/conventional-commits/ @__GITHUB_OWNER__
+docker-compose.yml @__GITHUB_OWNER__
