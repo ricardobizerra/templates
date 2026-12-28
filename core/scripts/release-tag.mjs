@@ -4,11 +4,9 @@
 // Zero external dependencies (Node 22 native fetch).
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = resolve(__dirname, '..');
+const ROOT_DIR = process.cwd();
 const GITHUB_API_URL = 'https://api.github.com';
 
 function getRootVersion() {

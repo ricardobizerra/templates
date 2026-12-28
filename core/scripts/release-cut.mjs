@@ -13,7 +13,8 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = resolve(__dirname, '..');
+const ROOT_DIR = process.cwd();
+const VERSION_SCRIPT = resolve(__dirname, 'version.mjs');
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 const RELEASE_BRANCH_RE = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const VALID_OVERRIDES = new Set(['auto', 'patch', 'minor', 'major']);
@@ -198,7 +199,7 @@ async function runCli() {
   const branchName = `v${plan.nextVersion}`;
   const manifests = ['package.json', 'api/package.json', 'web/package.json'].filter((f) => existsSync(resolve(ROOT_DIR, f)));
   git(['checkout', '-B', branchName]);
-  execFileSync('node', ['scripts/version.mjs', 'bump', plan.nextVersion], { cwd: ROOT_DIR, stdio: 'inherit' });
+  execFileSync('node', [VERSION_SCRIPT, 'bump', plan.nextVersion], { cwd: ROOT_DIR, stdio: 'inherit' });
   if (git(['status', '--porcelain', ...manifests])) {
     git(['add', ...manifests]);
     git(['commit', '-m', `chore(release): bump version to v${plan.nextVersion}`]);
