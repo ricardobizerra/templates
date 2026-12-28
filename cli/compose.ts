@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { HEAVY_RUNNERS, type InitConfig } from './catalog';
+import { HEAVY_RUNNERS, type InitConfig, type ServiceSpec } from './catalog';
 
 export interface OverlayManifest {
   files?: string;
@@ -101,6 +101,16 @@ export function buildTokens(cfg: InitConfig): Record<string, string> {
   };
 }
 
+function rewriteRelativeTarget(relPath: string, prefixRewrites?: Record<string, string>): string {
+  if (!prefixRewrites) return relPath;
+  const norm = relPath.replace(/\\/g, '/');
+  for (const [from, to] of Object.entries(prefixRewrites)) {
+    if (norm === from.replace(/\/$/, '')) return to.replace(/\/$/, '');
+    if (norm.startsWith(from)) return to + norm.slice(from.length);
+  }
+  return relPath;
+}
+
 const TEXT_EXTENSIONS = new Set([
   '.ts',
   '.tsx',
@@ -126,14 +136,20 @@ const TEXT_EXTENSIONS = new Set([
   '',
 ]);
 
-function copyDirSafe(srcDir: string, destDir: string, rootDest: string): void {
+function copyDirSafe(
+  srcDir: string,
+  destDir: string,
+  rootDest: string,
+  prefixRewrites?: Record<string, string>,
+): void {
   if (!existsSync(srcDir)) return;
   for (const entry of readdirSync(srcDir)) {
     if (entry === 'overlay.json') continue;
     const srcPath = path.join(srcDir, entry);
     const st = lstatSync(srcPath);
-    const rel = path.relative(rootDest, path.join(destDir, entry));
-    const targetPath = resolveContainedPath(rootDest, rel);
+    const rawRel = path.relative(rootDest, path.join(destDir, entry));
+    const rewrittenRel = rewriteRelativeTarget(rawRel, prefixRewrites);
+    const targetPath = resolveContainedPath(rootDest, rewrittenRel);
     if (st.isSymbolicLink()) {
       mkdirSync(path.dirname(targetPath), { recursive: true });
       if (existsSync(targetPath)) {
@@ -149,7 +165,7 @@ function copyDirSafe(srcDir: string, destDir: string, rootDest: string): void {
       symlinkSync(readlinkSync(srcPath), targetPath);
     } else if (st.isDirectory()) {
       mkdirSync(targetPath, { recursive: true });
-      copyDirSafe(srcPath, targetPath, rootDest);
+      copyDirSafe(srcPath, path.join(destDir, entry), rootDest, prefixRewrites);
     } else {
       mkdirSync(path.dirname(targetPath), { recursive: true });
       cpSync(srcPath, targetPath);
@@ -157,25 +173,29 @@ function copyDirSafe(srcDir: string, destDir: string, rootDest: string): void {
   }
 }
 
-export function applyOverlay(overlayDir: string, targetRoot: string): void {
+export function applyOverlay(
+  overlayDir: string,
+  targetRoot: string,
+  prefixRewrites?: Record<string, string>,
+): void {
   if (!existsSync(overlayDir)) return;
   const manifestPath = path.join(overlayDir, 'overlay.json');
   if (!existsSync(manifestPath)) {
-    copyDirSafe(overlayDir, targetRoot, targetRoot);
+    copyDirSafe(overlayDir, targetRoot, targetRoot, prefixRewrites);
     return;
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as OverlayManifest;
 
   if (manifest.files) {
     const srcFiles = resolveContainedPath(overlayDir, manifest.files);
-    copyDirSafe(srcFiles, targetRoot, targetRoot);
+    copyDirSafe(srcFiles, targetRoot, targetRoot, prefixRewrites);
   } else {
-    copyDirSafe(overlayDir, targetRoot, targetRoot);
+    copyDirSafe(overlayDir, targetRoot, targetRoot, prefixRewrites);
   }
 
   if (manifest.jsonMerge) {
     for (const [relTarget, patch] of Object.entries(manifest.jsonMerge)) {
-      const targetFile = resolveContainedPath(targetRoot, relTarget);
+      const targetFile = resolveContainedPath(targetRoot, rewriteRelativeTarget(relTarget, prefixRewrites));
       const existing = existsSync(targetFile)
         ? (JSON.parse(readFileSync(targetFile, 'utf8')) as Record<string, unknown>)
         : {};
@@ -186,7 +206,7 @@ export function applyOverlay(overlayDir: string, targetRoot: string): void {
 
   if (manifest.yamlMerge) {
     for (const [relTarget, spec] of Object.entries(manifest.yamlMerge)) {
-      const targetFile = resolveContainedPath(targetRoot, relTarget);
+      const targetFile = resolveContainedPath(targetRoot, rewriteRelativeTarget(relTarget, prefixRewrites));
       let content = existsSync(targetFile) ? readFileSync(targetFile, 'utf8') : '';
       if (spec.slots) content = replaceTemplateSlots(content, spec.slots);
       if (spec.append) content = content.trimEnd() + '\n\n' + spec.append.trim() + '\n';
@@ -197,7 +217,7 @@ export function applyOverlay(overlayDir: string, targetRoot: string): void {
 
   if (manifest.slots) {
     for (const [relTarget, slotMap] of Object.entries(manifest.slots)) {
-      const targetFile = resolveContainedPath(targetRoot, relTarget);
+      const targetFile = resolveContainedPath(targetRoot, rewriteRelativeTarget(relTarget, prefixRewrites));
       if (!existsSync(targetFile)) continue;
       const content = readFileSync(targetFile, 'utf8');
       writeFileSync(targetFile, replaceTemplateSlots(content, slotMap), 'utf8');
@@ -205,7 +225,11 @@ export function applyOverlay(overlayDir: string, targetRoot: string): void {
   }
 }
 
-export function applyTokensAndStripSlots(dir: string, tokens: Record<string, string>, skipDirs = new Set<string>()): void {
+export function applyTokensAndStripSlots(
+  dir: string,
+  tokens: Record<string, string>,
+  skipDirs = new Set<string>(),
+): void {
   const entries = readdirSync(dir);
   for (const entry of entries) {
     if (skipDirs.has(entry) || entry === '.git' || entry === 'node_modules') continue;
@@ -217,7 +241,9 @@ export function applyTokensAndStripSlots(dir: string, tokens: Record<string, str
       continue;
     }
     const ext = path.extname(entry);
-    if (!TEXT_EXTENSIONS.has(ext) && !entry.startsWith('Dockerfile') && entry !== 'pre-commit') continue;
+    if (!TEXT_EXTENSIONS.has(ext) && !entry.startsWith('Dockerfile') && entry !== 'pre-commit' && entry !== 'Caddyfile') {
+      continue;
+    }
     const raw = readFileSync(full, 'utf8');
     let next = raw;
     for (const [token, value] of Object.entries(tokens)) {
@@ -227,6 +253,47 @@ export function applyTokensAndStripSlots(dir: string, tokens: Record<string, str
     next = next.replace(/^[ \t]*(?:\/\/|#|\/\*)\s*@template-slot:[a-z0-9-]+\s*(?:\*\/)?\r?\n?/gim, '');
     if (next !== raw) writeFileSync(full, next, 'utf8');
   }
+}
+
+export function generateInitDatabasesSql(services: ServiceSpec[]): string {
+  return services.map((s) => `CREATE DATABASE "${s.dbName}";`).join('\n') + '\n';
+}
+
+export function generateDevCaddyfile(services: ServiceSpec[], hasWeb: boolean): string {
+  const lines = [':8080 {'];
+  for (const svc of services) {
+    lines.push(`  handle_path /${svc.name}/* {`);
+    lines.push(`    reverse_proxy ${svc.name}:${svc.port}`);
+    lines.push('  }');
+  }
+  if (hasWeb) {
+    lines.push('  handle {');
+    lines.push('    reverse_proxy web:3000');
+    lines.push('  }');
+  }
+  lines.push('}', '');
+  return lines.join('\n');
+}
+
+export function generateComposeServiceSnippets(services: ServiceSpec[]): string {
+  return services
+    .map((s) =>
+      [
+        `  ${s.name}:`,
+        `    build: ./services/${s.name}`,
+        '    environment:',
+        `      PORT: "${s.port}"`,
+        `      DATABASE_URL: "postgresql://postgres:\${POSTGRES_PASSWORD:-postgres}@postgres:5432/${s.dbName}"`,
+        `      REDIS_URL: "redis://redis:6379/${s.redisDb}"`,
+        `      REDIS_KEY_PREFIX: "${s.name}:"`,
+        '    ports:',
+        `      - "${s.port}:${s.port}"`,
+        '    depends_on:',
+        '      - postgres',
+        '      - redis',
+      ].join('\n'),
+    )
+    .join('\n\n');
 }
 
 export function composeProject(templateRoot: string, cfg: InitConfig): void {
@@ -261,7 +328,6 @@ export function composeProject(templateRoot: string, cfg: InitConfig): void {
 
   // 3. Stacks + Overlays
   const webDest = cfg.composition === 'web-only' ? dest : path.join(dest, 'web');
-  const apiDest = cfg.composition === 'api-only' ? dest : path.join(dest, 'api');
 
   if (cfg.web === 'nextjs') {
     copyDirSafe(path.join(templateRoot, 'stacks/nextjs/base'), webDest, dest);
@@ -270,15 +336,68 @@ export function composeProject(templateRoot: string, cfg: InitConfig): void {
     applyOverlay(path.join(templateRoot, 'stacks/nextjs/overlays/auth', cfg.auth), dest);
   }
 
-  if (cfg.api === 'nestjs') {
-    copyDirSafe(path.join(templateRoot, 'stacks/nestjs/base'), apiDest, dest);
-    applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/orm', cfg.orm), dest);
-    applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/api', cfg.apiStyle), dest);
-    applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/auth', cfg.auth), dest);
-  } else if (cfg.api === 'rails') {
-    copyDirSafe(path.join(templateRoot, 'stacks/rails/base'), apiDest, dest);
-    applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/mode', cfg.railsMode), dest);
-    applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/auth', cfg.auth), dest);
+  if (cfg.composition === 'multi-service-monorepo') {
+    const workspaces: string[] = cfg.web ? ['web'] : [];
+    for (const svc of cfg.services) {
+      const svcDest = path.join(dest, 'services', svc.name);
+      const rewrites = { 'api/': `services/${svc.name}/` };
+      if (svc.stack === 'nestjs') {
+        copyDirSafe(path.join(templateRoot, 'stacks/nestjs/base'), svcDest, dest);
+        applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/orm', cfg.orm), dest, rewrites);
+        applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/api', cfg.apiStyle), dest, rewrites);
+        applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/auth', cfg.auth), dest, rewrites);
+        workspaces.push(`services/${svc.name}`);
+      } else if (svc.stack === 'rails') {
+        copyDirSafe(path.join(templateRoot, 'stacks/rails/base'), svcDest, dest);
+        applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/mode', cfg.railsMode), dest, rewrites);
+        applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/auth', cfg.auth), dest, rewrites);
+      }
+      applyTokensAndStripSlots(svcDest, {
+        __SERVICE_NAME__: svc.name,
+        __SERVICE_PORT__: String(svc.port),
+        __SERVICE_DB__: svc.dbName,
+        __SERVICE_REDIS_DB__: String(svc.redisDb),
+        'app-template-api': `${cfg.slug}-${svc.name}`,
+      });
+    }
+
+    // Write Postgres multi-DB init script & Caddy dev reverse proxy
+    const pgInitPath = resolveContainedPath(dest, 'docker/postgres/init-databases.sql');
+    mkdirSync(path.dirname(pgInitPath), { recursive: true });
+    writeFileSync(pgInitPath, generateInitDatabasesSql(cfg.services), 'utf8');
+
+    const caddyPath = resolveContainedPath(dest, 'docker/caddy/Caddyfile');
+    mkdirSync(path.dirname(caddyPath), { recursive: true });
+    writeFileSync(caddyPath, generateDevCaddyfile(cfg.services, Boolean(cfg.web)), 'utf8');
+
+    // Inject generated service blocks into docker-compose.yml slot
+    const composePath = resolveContainedPath(dest, 'docker-compose.yml');
+    if (existsSync(composePath)) {
+      const updated = replaceTemplateSlots(readFileSync(composePath, 'utf8'), {
+        'service-definitions': generateComposeServiceSnippets(cfg.services),
+      });
+      writeFileSync(composePath, updated, 'utf8');
+    }
+
+    // Update root package.json workspaces
+    const pkgPath = resolveContainedPath(dest, 'package.json');
+    if (existsSync(pkgPath)) {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>;
+      pkg['workspaces'] = workspaces;
+      writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+    }
+  } else {
+    const apiDest = cfg.composition === 'api-only' ? dest : path.join(dest, 'api');
+    if (cfg.api === 'nestjs') {
+      copyDirSafe(path.join(templateRoot, 'stacks/nestjs/base'), apiDest, dest);
+      applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/orm', cfg.orm), dest);
+      applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/api', cfg.apiStyle), dest);
+      applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/auth', cfg.auth), dest);
+    } else if (cfg.api === 'rails') {
+      copyDirSafe(path.join(templateRoot, 'stacks/rails/base'), apiDest, dest);
+      applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/mode', cfg.railsMode), dest);
+      applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/auth', cfg.auth), dest);
+    }
   }
 
   // 4. Opt-in Modules

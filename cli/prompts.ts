@@ -3,8 +3,10 @@ import { stdin, stdout } from 'node:process';
 import {
   CATALOG,
   OWNER_REGEX,
+  SERVICE_NAME_REGEX,
   SLUG_REGEX,
   defaultRailsMode,
+  parseServicesSpec,
   type ApiStackId,
   type ApiStyleId,
   type AuthOverlayId,
@@ -13,6 +15,7 @@ import {
   type ModuleId,
   type OrmOverlayId,
   type RailsModeId,
+  type ServiceSpec,
   type UiOverlayId,
   type VisibilityId,
   type WebStackId,
@@ -93,6 +96,27 @@ export function validateConfig(cfg: InitConfig): InitConfig {
   if (cfg.composition === 'fullstack-monorepo' && (!cfg.web || !cfg.api)) {
     throw new Error('fullstack-monorepo requires both --web and --api');
   }
+  if (cfg.composition === 'multi-service-monorepo') {
+    if (!cfg.services || cfg.services.length === 0) {
+      throw new Error('multi-service-monorepo requires at least one service via --services');
+    }
+    const names = new Set<string>();
+    const ports = new Set<number>();
+    for (const svc of cfg.services) {
+      if (!SERVICE_NAME_REGEX.test(svc.name)) {
+        throw new Error(`Invalid service name "${svc.name}". Must match ${SERVICE_NAME_REGEX}`);
+      }
+      assertOneOf(`service(${svc.name}).stack`, svc.stack, CATALOG.apiStacks);
+      if (names.has(svc.name)) {
+        throw new Error(`Duplicate service name "${svc.name}"`);
+      }
+      if (ports.has(svc.port)) {
+        throw new Error(`Duplicate service port ${svc.port} for "${svc.name}"`);
+      }
+      names.add(svc.name);
+      ports.add(svc.port);
+    }
+  }
   if (cfg.composition === 'web-only' && !cfg.web) {
     throw new Error('web-only requires --web');
   }
@@ -125,18 +149,31 @@ export async function resolveConfig(
         ? undefined
         : ((f['web'] ?? (await ask(rl, `Web stack (${CATALOG.webStacks.join('|')})`, 'nextjs'))) as WebStackId);
 
-    const api: ApiStackId | undefined =
-      composition === 'web-only'
-        ? undefined
-        : ((f['api'] ?? (await ask(rl, `API stack (${CATALOG.apiStacks.join('|')})`, 'nestjs'))) as ApiStackId);
+    const slug = f['slug'] ?? (await ask(rl, 'Project slug (kebab-case)', 'my-app'));
+
+    let api: ApiStackId | undefined;
+    let services: ServiceSpec[] = [];
+    if (composition === 'multi-service-monorepo') {
+      const rawServices =
+        f['services'] ?? (await ask(rl, 'Services (name:stack comma-separated)', 'api:nestjs,billing:rails'));
+      services = parseServicesSpec(rawServices, slug);
+      api = services[0]?.stack;
+    } else if (composition !== 'web-only') {
+      api = (f['api'] ?? (await ask(rl, `API stack (${CATALOG.apiStacks.join('|')})`, 'nestjs'))) as ApiStackId;
+    }
 
     const ui = (f['ui'] ?? (web ? await ask(rl, `UI overlay (${CATALOG.uiOverlays.join('|')})`, 'shadcn') : 'shadcn')) as UiOverlayId;
+    const defaultApiStyle = composition === 'multi-service-monorepo' || api === 'rails' ? 'rest' : 'graphql';
     const apiStyle = (f['api-style'] ??
-      (api === 'rails' ? 'rest' : await ask(rl, `API style (${CATALOG.apiStyles.join('|')})`, 'graphql'))) as ApiStyleId;
+      (api === 'rails' && composition !== 'multi-service-monorepo'
+        ? 'rest'
+        : await ask(rl, `API style (${CATALOG.apiStyles.join('|')})`, defaultApiStyle))) as ApiStyleId;
     const orm = (f['orm'] ??
-      (api === 'nestjs' ? await ask(rl, `ORM overlay (${CATALOG.ormOverlays.join('|')})`, 'prisma') : 'prisma')) as OrmOverlayId;
+      (services.some((s) => s.stack === 'nestjs') || api === 'nestjs'
+        ? await ask(rl, `ORM overlay (${CATALOG.ormOverlays.join('|')})`, 'prisma')
+        : 'prisma')) as OrmOverlayId;
     const railsMode = (f['rails-mode'] ??
-      (api === 'rails'
+      (services.some((s) => s.stack === 'rails') || api === 'rails'
         ? await ask(rl, `Rails mode (${CATALOG.railsModes.join('|')})`, defaultRailsMode(composition))
         : defaultRailsMode(composition))) as RailsModeId;
     const auth = (f['auth'] ?? (await ask(rl, `Auth overlay (${CATALOG.authOverlays.join('|')})`, 'default'))) as AuthOverlayId;
@@ -149,7 +186,6 @@ export async function resolveConfig(
       .map((s) => s.trim())
       .filter((s) => s && s !== 'none') as ModuleId[];
 
-    const slug = f['slug'] ?? (await ask(rl, 'Project slug (kebab-case)', 'my-app'));
     const name = f['name'] ?? (await ask(rl, 'Project display name', 'My App'));
     const owner = f['owner'] ?? (await ask(rl, 'GitHub owner', 'ricardobizerra'));
 
@@ -163,6 +199,7 @@ export async function resolveConfig(
       composition,
       web,
       api,
+      services,
       ui,
       apiStyle,
       orm,

@@ -1,0 +1,8 @@
+{
+  "appName": "__APP_NAME__",
+  "timeoutMs": 120000,
+  "pollIntervalMs": 1800,
+  "probes": [
+    { "name": "Dev Reverse Proxy", "url": "http://localhost:8080/", "method": "GET", "expectStatus": [200, 302, 307, 404] }
+  ]
+}

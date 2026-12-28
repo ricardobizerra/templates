@@ -15,6 +15,7 @@ export const CLEANUP_ALLOWLIST = [
   'docs/adr/2026-12-27-20-55-01-dual-mode-single-template-repository.md',
   'docs/adr/2026-12-27-20-55-02-default-harness-opt-in-modules-and-buildpulse.md',
   'docs/adr/2026-12-27-20-55-03-pairwise-matrix-self-verification.md',
+  'docs/adr/2026-12-28-00-30-00-multi-service-monorepo-composition.md',
   TEMPLATE_ROOT_SENTINEL,
 ] as const;
 

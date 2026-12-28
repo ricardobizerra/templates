@@ -14,10 +14,22 @@ export function writeAgentDocs(cfg: InitConfig): void {
     `- **Web Stack:** \`${cfg.web ?? 'none'}\``,
     cfg.web ? `- **UI Overlay:** \`${cfg.ui}\`` : null,
     cfg.web ? `- **API Client Overlay:** \`${cfg.apiStyle}\`` : null,
-    `- **API Stack:** \`${cfg.api ?? 'none'}\``,
-    cfg.api === 'nestjs' ? `- **ORM Overlay:** \`${cfg.orm}\`` : null,
-    cfg.api === 'nestjs' ? `- **API Style Overlay:** \`${cfg.apiStyle}\`` : null,
-    cfg.api === 'rails' ? `- **Rails Mode Overlay:** \`${cfg.railsMode}\`` : null,
+    cfg.composition === 'multi-service-monorepo'
+      ? [
+          '',
+          '## Services',
+          '',
+          '| Service | Stack | Port | Route Prefix | Postgres DB | Redis DB |',
+          '| :--- | :--- | :--- | :--- | :--- | :--- |',
+          ...cfg.services.map(
+            (s) => `| \`${s.name}\` | \`${s.stack}\` | \`${s.port}\` | \`/${s.name}/*\` | \`${s.dbName}\` | \`${s.redisDb}\` |`,
+          ),
+          '',
+        ].join('\n')
+      : `- **API Stack:** \`${cfg.api ?? 'none'}\``,
+    cfg.api === 'nestjs' || cfg.services.some((s) => s.stack === 'nestjs') ? `- **ORM Overlay:** \`${cfg.orm}\`` : null,
+    cfg.api === 'nestjs' || cfg.services.some((s) => s.stack === 'nestjs') ? `- **API Style Overlay:** \`${cfg.apiStyle}\`` : null,
+    cfg.api === 'rails' || cfg.services.some((s) => s.stack === 'rails') ? `- **Rails Mode Overlay:** \`${cfg.railsMode}\`` : null,
     `- **Auth Overlay:** \`${cfg.auth}\``,
     `- **Modules:** ${cfg.modules.length ? cfg.modules.map((m) => `\`${m}\``).join(', ') : '`none`'}`,
     `- **Execution Mode:** Dockerized via \`docker compose\``,
@@ -84,7 +96,6 @@ export function installLockedSkills(cfg: InitConfig): void {
   if (cfg.skipSkills) return;
   const lockPath = path.join(cfg.targetDir, 'skills-lock.json');
   if (!existsSync(lockPath)) return;
-  // Validate lockfile JSON before invoking installer
   JSON.parse(readFileSync(lockPath, 'utf8'));
   spawnSync('npx', ['--yes', 'skills', 'install'], {
     cwd: cfg.targetDir,

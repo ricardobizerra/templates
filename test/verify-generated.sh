@@ -74,6 +74,14 @@ if [ -f "$TARGET/api/Gemfile" ] && grep -q 'rswag-specs' "$TARGET/api/Gemfile"; 
   fi
 fi
 
+# 5b. Multi-service monorepo artifacts check
+if [ -d "$TARGET/services" ]; then
+  if [ ! -f "$TARGET/docker/postgres/init-databases.sql" ] || [ ! -f "$TARGET/docker/caddy/Caddyfile" ]; then
+    echo "FAIL: Multi-service repo missing docker/postgres/init-databases.sql or docker/caddy/Caddyfile." >&2
+    exit 1
+  fi
+fi
+
 # 6. Run generated repo's own ci-gates.sh and script self-tests
 if [ -f "$TARGET/scripts/ci-gates.sh" ]; then
   (cd "$TARGET" && bash scripts/ci-gates.sh static)

@@ -1,0 +1,13 @@
+{
+  "name": "__APP_SLUG__",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["web"],
+  "scripts": {
+    "wt": "node scripts/git-worktree.cjs",
+    "git:check": "node scripts/git-branch-audit.cjs",
+    "check:docs": "python3 scripts/check-docs.py",
+    "check:arch": "node scripts/check-architecture.mjs",
+    "check:integrity": "node scripts/check-verification-integrity.mjs"
+  }
+}

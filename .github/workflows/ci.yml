@@ -68,6 +68,7 @@ jobs:
           - api-only-nest-prisma-rest-noauth
           - monorepo-next-shadcn-rest-rails-api
           - api-only-rails-fullstack-auth
+          - multi-service-polyglot-next-nest-rails
     steps:
       - name: Checkout
         uses: actions/checkout@v4
