@@ -5,12 +5,15 @@ import path from 'node:path';
 import {
   applyTokensAndStripSlots,
   deepMergeJson,
+  generateComposeServiceSnippets,
+  generateDevCaddyfile,
+  generateInitDatabasesSql,
   replaceTemplateSlots,
   resolveContainedPath,
 } from './compose';
 import { TEMPLATE_ROOT_SENTINEL, cleanupTemplateScaffolding } from './cleanup';
 import { parseArgs, validateConfig } from './prompts';
-import { HEAVY_RUNNERS } from './catalog';
+import { HEAVY_RUNNERS, parseServicesSpec } from './catalog';
 
 function withTempDir(fn: (dir: string) => void): void {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'templates-cli-test-'));
@@ -79,6 +82,7 @@ describe('cli/prompts', () => {
         visibility: 'private',
         composition: 'api-only',
         api: 'nestjs',
+        services: [],
         ui: 'shadcn',
         apiStyle: 'rest',
         orm: 'prisma',
@@ -88,6 +92,32 @@ describe('cli/prompts', () => {
         skipSkills: true,
       }),
     ).toThrow();
+  });
+
+  test('parseServicesSpec allocates isolated ports, DB names, and Redis DBs', () => {
+    const services = parseServicesSpec('api:nestjs,billing:rails', 'my-app');
+    expect(services).toEqual([
+      { name: 'api', stack: 'nestjs', port: 3333, dbName: 'my_app_api', redisDb: 0 },
+      { name: 'billing', stack: 'rails', port: 3334, dbName: 'my_app_billing', redisDb: 1 },
+    ]);
+    expect(() => parseServicesSpec('api:nestjs,api:rails', 'my-app')).toThrow(/Duplicate/);
+    expect(() => parseServicesSpec('BAD_NAME:nestjs', 'my-app')).toThrow(/Invalid service name/);
+    expect(() => parseServicesSpec('api:unknown', 'my-app')).toThrow(/Invalid stack/);
+  });
+
+  test('multi-service generators emit SQL init, Caddy routes, and Compose blocks', () => {
+    const services = parseServicesSpec('api:nestjs,billing:rails', 'acme');
+    const sql = generateInitDatabasesSql(services);
+    expect(sql).toContain('CREATE DATABASE "acme_api";');
+    expect(sql).toContain('CREATE DATABASE "acme_billing";');
+    const caddy = generateDevCaddyfile(services, true);
+    expect(caddy).toContain('handle_path /api/*');
+    expect(caddy).toContain('reverse_proxy billing:3334');
+    expect(caddy).toContain('reverse_proxy web:3000');
+    const compose = generateComposeServiceSnippets(services);
+    expect(compose).toContain('DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/acme_billing"');
+    expect(compose).toContain('REDIS_URL: "redis://redis:6379/1"');
+    expect(compose).toContain('REDIS_KEY_PREFIX: "billing:"');
   });
 
   test('visibility maps BuildPulse to private repos only', () => {

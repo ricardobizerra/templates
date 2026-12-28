@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
  * git-worktree.cjs — shared-stack git worktree helper for __APP_SLUG__.
+ * Supports both single-service (`api/`) and multi-service (`services/<name>/`) monorepos.
  *
  * Usage:
  *   bun run wt create <prefix/slug>
  *   bun run wt list
- *   bun run wt remove <prefix/slug> [--drop-db --confirm-db=<exact-db-name>]
+ *   bun run wt remove <prefix/slug>
  *   node scripts/git-worktree.cjs --self-test
  */
 const { execFileSync } = require('node:child_process');
@@ -31,6 +32,24 @@ function sanitize(value, sep = '-') {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, sep).replace(new RegExp(`^${sep}+|${sep}+$`, 'g'), '');
 }
 
+function discoverServices(root) {
+  const svcDir = path.join(root, 'services');
+  if (!fs.existsSync(svcDir)) return ['api'];
+  return fs
+    .readdirSync(svcDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
+}
+
+function allocateServicePorts(serviceNames, slot, basePort = 3333, stride = 10) {
+  const ports = {};
+  serviceNames.forEach((name, idx) => {
+    ports[name] = basePort + slot * stride + idx;
+  });
+  return ports;
+}
+
 function allocateRedisDb(usedIndices) {
   for (let i = 1; i <= MAX_REDIS_DB; i++) {
     if (!usedIndices.has(i)) return i;
@@ -47,12 +66,14 @@ function tcpFree(port) {
   });
 }
 
-async function allocatePorts(baseApi = 3333, baseWeb = 3000, offset = 1) {
-  for (let n = offset; n < offset + 100; n++) {
-    const [a, w] = await Promise.all([tcpFree(baseApi + n), tcpFree(baseWeb + n)]);
-    if (a && w) return { api: baseApi + n, web: baseWeb + n, slot: n };
+async function findFreeSlot(serviceNames, basePort = 3333, baseWeb = 3000) {
+  for (let slot = 1; slot <= 50; slot++) {
+    const svcPorts = allocateServicePorts(serviceNames, slot, basePort);
+    const checks = [baseWeb + slot, ...Object.values(svcPorts)].map((p) => tcpFree(p));
+    const results = await Promise.all(checks);
+    if (results.every(Boolean)) return { slot, webPort: baseWeb + slot, servicePorts: svcPorts };
   }
-  throw new Error('No free PORT/DEV_PORT pair found.');
+  throw new Error('No free port block found for worktree services.');
 }
 
 function capture(cmd, args, cwd) {
@@ -69,6 +90,8 @@ function runSelfTest() {
   if (isCanonicalBranch('feat/bad')) throw new Error('alias prefix accepted');
   if (sanitize('feature/My_Task!', '_') !== 'feature_my_task') throw new Error('sanitize failed');
   if (allocateRedisDb(new Set([1, 2])) !== 3) throw new Error('redis allocation failed');
+  const ports = allocateServicePorts(['api', 'billing'], 2, 3333, 10);
+  if (ports.api !== 3353 || ports.billing !== 3354) throw new Error('multi-service port allocation failed');
   console.log('git-worktree.cjs --self-test passed.');
 }
 
@@ -102,9 +125,12 @@ async function main() {
       }
     }
     const redisDb = allocateRedisDb(used);
-    const ports = await allocatePorts();
-    const dbName = `__APP_SLUG__-${sanitize(arg, '_')}`.replace(/-/g, '_');
-    const state = { branch: arg, dbName, redisDb, apiPort: ports.api, webPort: ports.web };
+    const serviceNames = discoverServices(root);
+    const allocation = await findFreeSlot(serviceNames);
+    const dbNames = Object.fromEntries(
+      serviceNames.map((n) => [n, `__APP_SLUG__-${sanitize(n, '_')}-${sanitize(arg, '_')}`.replace(/-/g, '_')]),
+    );
+    const state = { branch: arg, redisDb, webPort: allocation.webPort, servicePorts: allocation.servicePorts, dbNames };
     fs.writeFileSync(path.join(wtPath, '.worktree.json'), JSON.stringify(state, null, 2) + '\n');
     console.log(`Created worktree at ${wtPath}`, state);
     return;
@@ -114,7 +140,7 @@ async function main() {
     const wtPath = path.join(root, WORKTREES_DIR, sanitize(arg, '-'));
     if (!fs.existsSync(wtPath)) throw new Error(`Worktree not found: ${wtPath}`);
     execFileSync('git', ['worktree', 'remove', wtPath], { cwd: root, stdio: 'inherit' });
-    console.log(`Removed worktree ${wtPath} (database retained by default).`);
+    console.log(`Removed worktree ${wtPath} (databases retained by default).`);
     return;
   }
   console.log('Usage: bun run wt {create <prefix/slug>|list|remove <prefix/slug>}');

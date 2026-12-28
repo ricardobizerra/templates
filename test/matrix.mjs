@@ -59,6 +59,17 @@ export const PR_MATRIX = [
       '--slug', 'sample-rails-full', '--name', 'Sample Rails Full', '--owner', 'ricardobizerra',
     ],
   },
+  {
+    id: 'multi-service-polyglot-next-nest-rails',
+    args: [
+      '--composition', 'multi-service-monorepo',
+      '--web', 'nextjs', '--ui', 'shadcn', '--api-style', 'rest',
+      '--services', 'api:nestjs,billing:rails',
+      '--orm', 'prisma', '--rails-mode', 'api', '--auth', 'default',
+      '--visibility', 'private',
+      '--slug', 'sample-polyglot', '--name', 'Sample Polyglot', '--owner', 'ricardobizerra',
+    ],
+  },
 ];
 
 export function buildNightlyMatrix() {
