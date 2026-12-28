@@ -133,6 +133,14 @@ const TEXT_EXTENSIONS = new Set([
   '.sql',
   '.tf',
   '.txt',
+  '.py',
+  '.go',
+  '.mod',
+  '.java',
+  '.gradle',
+  '.toml',
+  '.html',
+  '.graphqls',
   '',
 ]);
 
@@ -296,6 +304,27 @@ export function generateComposeServiceSnippets(services: ServiceSpec[]): string 
     .join('\n\n');
 }
 
+function applyApiStack(
+  templateRoot: string,
+  dest: string,
+  apiDest: string,
+  stack: InitConfig['api'],
+  cfg: InitConfig,
+  rewrites?: Record<string, string>,
+): void {
+  if (!stack) return;
+  copyDirSafe(path.join(templateRoot, 'stacks', stack, 'base'), apiDest, dest);
+  if (stack === 'nestjs') {
+    applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/orm', cfg.orm), dest, rewrites);
+    applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/api', cfg.apiStyle), dest, rewrites);
+  } else if (stack === 'rails' || stack === 'django') {
+    applyOverlay(path.join(templateRoot, 'stacks', stack, 'overlays/mode', cfg.railsMode), dest, rewrites);
+  } else if (stack === 'go' || stack === 'java') {
+    applyOverlay(path.join(templateRoot, 'stacks', stack, 'overlays/api', cfg.apiStyle), dest, rewrites);
+  }
+  applyOverlay(path.join(templateRoot, 'stacks', stack, 'overlays/auth', cfg.auth), dest, rewrites);
+}
+
 export function composeProject(templateRoot: string, cfg: InitConfig): void {
   const dest = path.resolve(cfg.targetDir);
   mkdirSync(dest, { recursive: true });
@@ -341,16 +370,9 @@ export function composeProject(templateRoot: string, cfg: InitConfig): void {
     for (const svc of cfg.services) {
       const svcDest = path.join(dest, 'services', svc.name);
       const rewrites = { 'api/': `services/${svc.name}/` };
+      applyApiStack(templateRoot, dest, svcDest, svc.stack, cfg, rewrites);
       if (svc.stack === 'nestjs') {
-        copyDirSafe(path.join(templateRoot, 'stacks/nestjs/base'), svcDest, dest);
-        applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/orm', cfg.orm), dest, rewrites);
-        applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/api', cfg.apiStyle), dest, rewrites);
-        applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/auth', cfg.auth), dest, rewrites);
         workspaces.push(`services/${svc.name}`);
-      } else if (svc.stack === 'rails') {
-        copyDirSafe(path.join(templateRoot, 'stacks/rails/base'), svcDest, dest);
-        applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/mode', cfg.railsMode), dest, rewrites);
-        applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/auth', cfg.auth), dest, rewrites);
       }
       applyTokensAndStripSlots(svcDest, {
         __SERVICE_NAME__: svc.name,
@@ -388,16 +410,7 @@ export function composeProject(templateRoot: string, cfg: InitConfig): void {
     }
   } else {
     const apiDest = cfg.composition === 'api-only' ? dest : path.join(dest, 'api');
-    if (cfg.api === 'nestjs') {
-      copyDirSafe(path.join(templateRoot, 'stacks/nestjs/base'), apiDest, dest);
-      applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/orm', cfg.orm), dest);
-      applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/api', cfg.apiStyle), dest);
-      applyOverlay(path.join(templateRoot, 'stacks/nestjs/overlays/auth', cfg.auth), dest);
-    } else if (cfg.api === 'rails') {
-      copyDirSafe(path.join(templateRoot, 'stacks/rails/base'), apiDest, dest);
-      applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/mode', cfg.railsMode), dest);
-      applyOverlay(path.join(templateRoot, 'stacks/rails/overlays/auth', cfg.auth), dest);
-    }
+    applyApiStack(templateRoot, dest, apiDest, cfg.api, cfg);
   }
 
   // 4. Opt-in Modules

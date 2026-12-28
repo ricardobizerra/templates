@@ -1,0 +1,11 @@
+openapi: 3.1.0
+info:
+  title: __APP_NAME__ API
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      summary: Service readiness probe
+      responses:
+        '200':
+          description: Healthy

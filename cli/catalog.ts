@@ -1,6 +1,6 @@
 export type CompositionId = 'fullstack-monorepo' | 'multi-service-monorepo' | 'web-only' | 'api-only';
 export type WebStackId = 'nextjs';
-export type ApiStackId = 'nestjs' | 'rails';
+export type ApiStackId = 'nestjs' | 'rails' | 'django' | 'go' | 'java';
 export type UiOverlayId = 'shadcn' | 'arc-ui';
 export type ApiStyleId = 'graphql' | 'rest';
 export type OrmOverlayId = 'prisma' | 'drizzle';
@@ -40,7 +40,7 @@ export interface InitConfig {
 export const CATALOG = {
   compositions: ['fullstack-monorepo', 'multi-service-monorepo', 'web-only', 'api-only'] as const,
   webStacks: ['nextjs'] as const,
-  apiStacks: ['nestjs', 'rails'] as const,
+  apiStacks: ['nestjs', 'rails', 'django', 'go', 'java'] as const,
   uiOverlays: ['shadcn', 'arc-ui'] as const,
   apiStyles: ['graphql', 'rest'] as const,
   ormOverlays: ['prisma', 'drizzle'] as const,
@@ -48,7 +48,6 @@ export const CATALOG = {
   railsModes: ['api', 'fullstack'] as const,
   modules: ['observability', 'infra-opentofu'] as const,
   visibilities: ['private', 'public'] as const,
-  futureStacks: ['django', 'go', 'java'] as const,
 };
 
 export const HEAVY_RUNNERS: Record<VisibilityId, string> = {

@@ -70,6 +70,44 @@ export const PR_MATRIX = [
       '--slug', 'sample-polyglot', '--name', 'Sample Polyglot', '--owner', 'ricardobizerra',
     ],
   },
+  {
+    id: 'api-only-django-rest-auth',
+    args: [
+      '--composition', 'api-only',
+      '--api', 'django', '--rails-mode', 'api', '--auth', 'default',
+      '--visibility', 'private',
+      '--slug', 'sample-django', '--name', 'Sample Django', '--owner', 'ricardobizerra',
+    ],
+  },
+  {
+    id: 'api-only-go-rest-auth',
+    args: [
+      '--composition', 'api-only',
+      '--api', 'go', '--api-style', 'rest', '--auth', 'default',
+      '--visibility', 'public',
+      '--slug', 'sample-go', '--name', 'Sample Go', '--owner', 'ricardobizerra',
+    ],
+  },
+  {
+    id: 'api-only-java-rest-auth',
+    args: [
+      '--composition', 'api-only',
+      '--api', 'java', '--api-style', 'rest', '--auth', 'default',
+      '--visibility', 'private',
+      '--slug', 'sample-java', '--name', 'Sample Java', '--owner', 'ricardobizerra',
+    ],
+  },
+  {
+    id: 'multi-service-all-backends',
+    args: [
+      '--composition', 'multi-service-monorepo',
+      '--web', 'nextjs', '--ui', 'shadcn', '--api-style', 'rest',
+      '--services', 'api:nestjs,billing:rails,ml:django,edge:go,ledger:java',
+      '--orm', 'prisma', '--rails-mode', 'api', '--auth', 'default',
+      '--visibility', 'private',
+      '--slug', 'sample-all-stacks', '--name', 'Sample All Stacks', '--owner', 'ricardobizerra',
+    ],
+  },
 ];
 
 export function buildNightlyMatrix() {
