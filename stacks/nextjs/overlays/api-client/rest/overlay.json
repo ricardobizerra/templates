@@ -1,0 +1,12 @@
+{
+  "jsonMerge": {
+    "web/package.json": {
+      "dependencies": {
+        "openapi-fetch": "0.13.4"
+      },
+      "scripts": {
+        "codegen": "openapi-typescript ../api/openapi.yaml -o src/lib/api-schema.d.ts"
+      }
+    }
+  }
+}

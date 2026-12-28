@@ -1,0 +1,45 @@
+name: Automated Agent Skills Update
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run without pushing'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: skills-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-skills:
+    name: Update tracked skills on agent/skills-update
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Skills Update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          FLAG=""
+          [ "${{ github.event.inputs.dry_run }}" = "true" ] && FLAG="--dry-run"
+          node scripts/skills-update.mjs $FLAG

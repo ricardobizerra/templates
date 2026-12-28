@@ -1,0 +1,22 @@
+name: Release Images
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: Build & Push Release Images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Placeholder image promotion summary
+        run: echo "Release image build configured for tag ${{ inputs.tag }}."

@@ -1,0 +1,7 @@
+{
+  "slots": {
+    "api/Gemfile": {
+      "rails-gems": "gem \"rswag-api\", \"~> 2.16\"\ngem \"rswag-ui\", \"~> 2.16\"\ngroup :development, :test do\n  gem \"rswag-specs\", \"~> 2.16\"\nend"
+    }
+  }
+}

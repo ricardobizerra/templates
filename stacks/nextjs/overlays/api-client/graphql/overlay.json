@@ -1,0 +1,13 @@
+{
+  "jsonMerge": {
+    "web/package.json": {
+      "dependencies": {
+        "@apollo/client": "3.13.4",
+        "graphql": "16.10.0"
+      },
+      "scripts": {
+        "codegen": "graphql-codegen"
+      }
+    }
+  }
+}

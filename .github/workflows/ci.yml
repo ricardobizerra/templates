@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -13,35 +15,81 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  bootstrap-check:
-    name: Bootstrap & Integrity Check
+  checks:
+    name: CLI Tests, Stack Tests & Integrity
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify bootstrap files
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.0.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run docs, integrity & unit tests
         run: |
-          test -f LICENSE
-          test -f REVIEW.md
-          test -f CODING_STANDARDS.md
-          test -f AGENTS.md
-          test -f GLOSSARY.md
-          test -f .template-repo-root
-          test -f .github/CODEOWNERS
+          python3 scripts/check-docs.py
+          python3 scripts/check-docs.py --self-test
+          node scripts/check-verification-integrity.mjs
+          node scripts/check-verification-integrity.mjs --self-test
+          node core/scripts/ci-classify.mjs --self-test
+          node core/scripts/ci-budget-check.mjs --self-test
+          node core/scripts/check-architecture.mjs --self-test
+          node core/scripts/check-verification-integrity.mjs --self-test
+          bash test/verify-generated.sh --self-test
+          bun test cli/
+          bun test stacks/nextjs/base/src/
+          bun test stacks/nestjs/base/src/
+
+  matrix:
+    name: Matrix (${{ matrix.combo }})
+    needs: [checks]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        combo:
+          - monorepo-next-shadcn-gql-nest-prisma-private
+          - monorepo-next-arc-rest-nest-drizzle-modules-public
+          - api-only-nest-prisma-rest-noauth
+          - monorepo-next-shadcn-rest-rails-api
+          - api-only-rails-fullstack-auth
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.0.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify generated combo
+        run: node test/matrix.mjs --combo ${{ matrix.combo }}
 
   validate:
     name: Build, Gate Checks & E2E
-    needs: [bootstrap-check]
+    needs: [checks, matrix]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate status
         env:
-          BOOTSTRAP_RESULT: ${{ needs.bootstrap-check.result }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          MATRIX_RESULT: ${{ needs.matrix.result }}
         run: |
-          echo "bootstrap-check: $BOOTSTRAP_RESULT"
-          if [ "$BOOTSTRAP_RESULT" != "success" ]; then
-            echo "::error::Required job bootstrap-check ended with result: $BOOTSTRAP_RESULT"
+          echo "checks=$CHECKS_RESULT matrix=$MATRIX_RESULT"
+          if [ "$CHECKS_RESULT" != "success" ] || [ "$MATRIX_RESULT" != "success" ]; then
+            echo "::error::Required CI jobs failed (checks=$CHECKS_RESULT, matrix=$MATRIX_RESULT)"
             exit 1
           fi

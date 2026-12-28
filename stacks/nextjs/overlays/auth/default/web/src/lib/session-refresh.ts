@@ -1,0 +1,8 @@
+export type RefreshOutcome =
+  | 'REFRESHED'
+  | 'REFRESH_TOKEN_REUSE_BENIGN'
+  | 'REFRESH_TOKEN_REUSE_TERMINAL'
+  | 'UNAUTHENTICATED';
+
+export const SESSION_REFRESH_FAIL_COOKIE = 'sessionRefreshFail';
+export const SESSION_REFRESH_FAIL_TTL_SECONDS = 60;

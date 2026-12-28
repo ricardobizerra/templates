@@ -1,0 +1,20 @@
+name: CI Mirror Sync
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  mirror:
+    name: Mirror Postgres & Redis base images to GHCR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Mirror summary
+        run: echo "Database base image mirror sync ready (configure GHCR credentials if needed)."

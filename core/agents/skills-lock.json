@@ -1,0 +1,68 @@
+{
+  "skills": {
+    "code-review": {
+      "commit": "db0288bb245c4f601a4748a9d8ea6622726acee5",
+      "computedHash": "451c8aac643dc8796aa4b3a930a394acefa42cb6eb656a7c3ea953543cc8b839",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    },
+    "conventional-commits": {
+      "commit": "db0288bb245c4f601a4748a9d8ea6622726acee5",
+      "computedHash": "cc1f3235a1010640848d97fcb853aaea7819f3a65ebed139f81c44b66157ada2",
+      "skillPath": "skills/engineering/conventional-commits/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    },
+    "domain-modeling": {
+      "commit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+      "computedHash": "0309daaa3e5520b6a1d9c8496bb20284c478748148910730294311ee5690e364",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "git-branching": {
+      "commit": "c087190fc0125d597157f5e9753b0b8f9ab893b5",
+      "computedHash": "0f33fbbc7337aac706edc7eee41d154054d402f5b95cd6d3eea4f3affa9ee8bd",
+      "skillPath": "skills/engineering/git-branching/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    },
+    "pr": {
+      "commit": "c087190fc0125d597157f5e9753b0b8f9ab893b5",
+      "computedHash": "3d459b9780b3d251b7be650a6e81f2333cd06f0982ff7aa3fc72fd25ae947e76",
+      "skillPath": "skills/engineering/pr/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    },
+    "security-audit": {
+      "commit": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "computedHash": "8513eb3b2c39b8d05ef4f47b32ef4d18280b93a5efb91d8df6272f7435034af5",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "source": "cloudflare/security-audit-skill",
+      "sourceType": "github"
+    },
+    "software-factory": {
+      "commit": "4cce14c7a03b7718d733a21dfd9971329cd5932b",
+      "computedHash": "f1f0c0c29c46b9584a2f6d8c2c487853c9a3478b99f122c40cffee303a469178",
+      "skillPath": "skills/engineering/software-factory/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    },
+    "testing": {
+      "commit": "db0288bb245c4f601a4748a9d8ea6622726acee5",
+      "computedHash": "ed2dab3c0a167eea903f75a0ba17f348867ac42cd96c4e89c3a934e331a601bb",
+      "skillPath": "skills/engineering/testing/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    },
+    "verify": {
+      "commit": "db0288bb245c4f601a4748a9d8ea6622726acee5",
+      "computedHash": "c0917e4dd89a0f1270076e569f72fdad4b92d7289038501cfe75ff9db928a3b3",
+      "skillPath": "skills/engineering/verify/SKILL.md",
+      "source": "ricardobizerra/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

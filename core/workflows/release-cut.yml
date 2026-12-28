@@ -1,0 +1,61 @@
+name: Release Cut
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump_override:
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
+      prerelease:
+        type: choice
+        default: none
+        options: [none, rc, alpha, beta]
+      dry_run:
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-cut-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  cut:
+    name: Compute SemVer Bump and Open Release PR
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !startsWith(github.event.pull_request.head.ref, 'v') &&
+        !startsWith(github.event.pull_request.head.ref, 'chore/release-')
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Release Cut
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BUMP_OVERRIDE: ${{ inputs.bump_override || 'auto' }}
+          PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'rc' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: node scripts/release-cut.mjs

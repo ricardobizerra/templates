@@ -1,0 +1,15 @@
+{
+  "jsonMerge": {
+    "api/package.json": {
+      "dependencies": {
+        "@prisma/client": "6.4.1"
+      },
+      "devDependencies": {
+        "prisma": "6.4.1"
+      },
+      "scripts": {
+        "migration:deploy": "prisma migrate deploy"
+      }
+    }
+  }
+}

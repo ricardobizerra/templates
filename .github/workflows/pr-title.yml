@@ -1,0 +1,34 @@
+name: PR Title Check
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    name: Validate Bracketed PR Title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check PR title matches /pr convention
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ] && [ "$PR_HEAD_REPO" = "$BASE_REPO" ]; then
+            echo "Same-repo dependabot[bot] PR title permitted: $PR_TITLE"
+            exit 0
+          fi
+          if [[ ! "$PR_TITLE" =~ ^\[(Feature|Fix|Chore|Refactor|Docs|Test|Perf|Release)\]\ .+ ]]; then
+            echo "Invalid PR title: '$PR_TITLE'"
+            echo "Expected format: [<Type>] <concise description>"
+            echo "Allowed types: Feature, Fix, Chore, Refactor, Docs, Test, Perf, Release"
+            exit 1
+          fi
+          echo "PR title valid: $PR_TITLE"

@@ -1,0 +1,22 @@
+name: Deploy HML
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.tag }} to HML
+    runs-on: ubuntu-latest
+    environment: hml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Deploy summary
+        run: echo "Blue/Green HML deployment ready for tag ${{ inputs.tag }}."
