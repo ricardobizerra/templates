@@ -44,22 +44,47 @@ function walk(dir, out = []) {
   return out;
 }
 
-if (process.argv.includes('--self-test')) {
-  if (!inspectTestContent('x.spec.ts', "test.skip('a', () => {})").length) throw new Error('skip not caught');
-  if (!inspectTestContent('x.spec.ts', 'retries: 1').length) throw new Error('retries not caught');
-  console.log('check-verification-integrity.mjs --self-test passed.');
-  process.exit(0);
+const PROTECTED_SKILLS = new Set([
+  'verify',
+  'code-review',
+  'testing',
+  'pr',
+  'git-branching',
+  'conventional-commits',
+]);
+
+export function isProtectedPath(filePath) {
+  if (!filePath || typeof filePath !== 'string') return false;
+  const norm = filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  if (['REVIEW.md', 'CODING_STANDARDS.md', 'AGENTS.md', 'docker-compose.yml', 'package.json'].includes(norm)) return true;
+  if (norm.startsWith('.github/') || norm.startsWith('.githooks/')) return true;
+  if (/^scripts\/(ci|check)-[^/]+\.(sh|mjs|py)$/.test(norm)) return true;
+  const skillMatch = norm.match(/^\.agents\/skills\/([^/]+)\//);
+  if (skillMatch && PROTECTED_SKILLS.has(skillMatch[1])) return true;
+  return false;
 }
 
-const violations = [];
-for (const dir of ['api/src', 'api/test', 'web/src', 'web/e2e', 'src', 'test']) {
-  for (const file of walk(path.join(ROOT, dir))) {
-    violations.push(...inspectTestContent(path.relative(ROOT, file), readFileSync(file, 'utf8')));
+const isDirectRun = process.argv[1] && process.argv[1].endsWith('check-verification-integrity.mjs');
+if (isDirectRun) {
+  if (process.argv.includes('--self-test')) {
+    if (!inspectTestContent('x.spec.ts', "test.skip('a', () => {})").length) throw new Error('skip not caught');
+    if (!inspectTestContent('x.spec.ts', 'retries: 1').length) throw new Error('retries not caught');
+    if (!isProtectedPath('.github/workflows/ci.yml')) throw new Error('protected path not caught');
+    if (isProtectedPath('.agents/skills/demo/SKILL.md')) throw new Error('unprotected skill falsely flagged');
+    console.log('check-verification-integrity.mjs --self-test passed.');
+    process.exit(0);
   }
+
+  const violations = [];
+  for (const dir of ['api/src', 'api/test', 'web/src', 'web/e2e', 'src', 'test']) {
+    for (const file of walk(path.join(ROOT, dir))) {
+      violations.push(...inspectTestContent(path.relative(ROOT, file), readFileSync(file, 'utf8')));
+    }
+  }
+  if (violations.length) {
+    console.error('Verification integrity check failed:');
+    for (const v of violations) console.error(`  - ${v}`);
+    process.exit(1);
+  }
+  console.log('Verification integrity check passed.');
 }
-if (violations.length) {
-  console.error('Verification integrity check failed:');
-  for (const v of violations) console.error(`  - ${v}`);
-  process.exit(1);
-}
-console.log('Verification integrity check passed.');
